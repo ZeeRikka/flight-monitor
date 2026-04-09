@@ -1,0 +1,41 @@
+database:
+  path: data/flight_monitor.db
+
+logging:
+  level: INFO
+  path: logs/flight_monitor.log
+  retention: 30 days
+  rotation: 10 MB
+
+routes:
+  cabin_class: ECONOMY          # 舱位: ECONOMY / BUSINESS / FIRST
+  flexible_days: 30             # 向后查询天数
+  origins:
+    - code: XMN
+      name: 厦门
+    - code: CAN
+      name: 广州
+    # 可添加更多出发城市...
+  destinations:
+    - code: BKK
+      extra_codes:
+        - DMK
+      name: 曼谷
+    - code: CNX
+      name: 清迈
+    # 可添加更多目的地...
+
+scheduler:
+  request_delay_min: 3          # 采集请求最小间隔(秒)
+  request_delay_max: 8          # 采集请求最大间隔(秒)
+  scrape_hours:
+    - 6                         # 每天触发采集的小时(24h制, 可多个)
+
+telegram:
+  token: YOUR_BOT_TOKEN_HERE            # 从 @BotFather 获取
+  chat_id: YOUR_CHAT_ID_HERE            # 用 @userinfobot 获取你的 Chat ID
+  daily_report_time: '10:00'            # 每日推送时间
+
+web:
+  host: 0.0.0.0
+  port: 38080                           # Web UI 端口

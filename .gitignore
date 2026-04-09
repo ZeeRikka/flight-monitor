@@ -1,0 +1,107 @@
+# ============================================================
+# 敏感配置 & 凭证 (绝对不能上传)
+# ============================================================
+.env
+.env.*
+config.yml
+
+# ============================================================
+# 运行时生成的数据目录
+# ============================================================
+data/
+logs/
+*.db
+*.db-shm
+*.db-wal
+
+# ============================================================
+# 临时开发 & 调试脚本 (不纳入版本管理)
+# ============================================================
+# patch 系列
+bot_patch.py
+bot_architecture_preview.py
+fix_bot.py
+patch_bot_dual.py
+patch_db.py
+patch_db2.py
+patch_db3.py
+patch_time.py
+
+# debug / 演示脚本
+debug_web.py
+start_bot_demo.py
+date_parse_demo.py
+
+# 机场数据下载脚本 (一次性工具)
+download_airports.py
+download_airports2.py
+
+# 数据库工具脚本
+init_db.py
+clear_data.py
+seed_test_data.py
+seed_test_data2.py
+query_db.py
+query_db2.py
+patch_db.py
+
+# 测试脚本
+test_bot_mock.py
+test_city_mapping.py
+test_ctrip.py
+test_ctrip2.py
+test_ctrip_30days.py
+test_ctrip_30days_optimized.py
+test_ctrip_api.py
+test_ctrip_api2.py
+test_ctrip_api3.py
+test_ctrip_deep_clean.py
+test_emoji_align.py
+test_emoji_align2.py
+test_fliggy.py
+test_fliggy_hk.py
+test_fliggy_overseas.py
+test_full_report.py
+test_google_flights.py
+test_proxy.py
+test_run_scheduler.py
+test_run_scrape.py
+test_tg.py
+test_tg2.py
+test_tg3.py
+test_trip_api.py
+test_trip_api2.py
+parse_price_test.py
+show_mapping.py
+
+# 携程旧逻辑备份 (已暂停使用)
+backups/
+
+# ============================================================
+# Python 缓存
+# ============================================================
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# ============================================================
+# Playwright 浏览器缓存
+# ============================================================
+.playwright/
+playwright-profile/
+browser_data/
+
+# ============================================================
+# 编辑器 & 系统文件
+# ============================================================
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ============================================================
+# patch 文件 (临时补丁记录)
+# ============================================================
+*.py_patch

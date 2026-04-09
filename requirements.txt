@@ -1,0 +1,20 @@
+# 核心依赖
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+sqlalchemy==2.0.35
+aiosqlite==0.20.0
+apscheduler==3.10.4
+
+# 采集
+playwright==1.47.0
+playwright-stealth==1.0.6
+fast-flights==2.2
+httpx[socks]==0.27.2
+
+# Telegram
+python-telegram-bot==21.5
+
+# 工具
+pyyaml==6.0.2
+loguru==0.7.2
+python-dotenv==1.0.1

@@ -1,0 +1,25 @@
+[Unit]
+Description=Flight Monitor Bot Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zee
+WorkingDirectory=/home/zee/flight-monitor
+ExecStart=/home/zee/flight-monitor/venv/bin/python main.py
+Restart=on-failure
+RestartSec=10
+
+# 🔴 强制资源限制，防止单服务耗尽全机资源 (J4205)
+MemoryMax=900M
+MemorySwapMax=0
+CPUQuota=180%
+
+# 日志由 journald 收集
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=flight-monitor
+
+[Install]
+WantedBy=multi-user.target
