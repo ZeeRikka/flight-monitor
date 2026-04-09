@@ -1,6 +1,6 @@
 # 机票价格监控系统 (Flight Monitor) 开发进度日志
 
-## 📅 最后更新日期: 2026-04-03
+## 📅 最后更新日期: 2026-04-10
 ## 🏗️ 核心架构与技术栈
 ... (保持不变)
 
@@ -18,11 +18,16 @@
     - **航线配置**: 停用上海(SHA)始发航线，新增揭阳(SWA)和香港(HKG)出发至 BKK/CNX 的航线。
     - **Web端体验**: 优化 `web/app.py` 趋势接口 `/api/trend/{origin}/{dest}`，通过时区无感知(UTC naive)过滤将全量历史查询收紧为近 30 天，提升查询与渲染效率。
 
-8. **Bot 交互与守护进程优化 (2026-04-03)**:
+8. **Bot 交互与守护进程优化 (2026-04-10)**:
     - **键盘状态驻留**: 修复因 `reply_markup` 未随部分终端状态下发导致的主菜单键盘消失问题，目前在查询完成、错误或超时等所有分支已强制挂载 `MENU_KEYBOARD`。
     - 修复因 `telegram.error.TimedOut`（网络连接池耗尽）导致 `getUpdates` 轮询死锁的假死问题。
     - 清理了冗余的服务文件 (`flight-bot.service`)，防止多进程抢占 Token 冲突。
     - 为 `flight-monitor-bot.service` 增加 `RuntimeMaxSec=86400` 强制定时重启机制，确保 Telegram Bot 每天刷新一次资源池。
+9. **Bot 航线自助管理 (2026-04-10)**:
+    - 数据库底层扩展了 `list_active_routes`、`add_route`、`deactivate_route` 异步支持。
+    - Telegram Bot 新增三组航线管理内建快捷菜单："📋 我的航线"、"➕ 添加航线"、"🗑 删除航线"。
+    - 完善了独立的 `ADD_ORIGIN` / `ADD_DEST` 添加流程控制和基于 `InlineKeyboardMarkup` 的内联防误触删除 交互。
+    - （已知问题记录）：当前通过 Bot 交互写入数据库的 origin_name 和 dest_name 是用户输入的原始文本字面量（如 XMN）。
 
 ---
 

@@ -4,12 +4,13 @@ from datetime import datetime, timedelta
 import zoneinfo
 from loguru import logger
 from core.logger import setup_logger
-from telegram import Update, ReplyKeyboardMarkup, KeyboardButton
+from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
     MessageHandler,
     ConversationHandler,
+    CallbackQueryHandler,
     filters,
     ContextTypes,
 )
@@ -19,6 +20,7 @@ from core.scrapers.google_flights import GoogleFlightsScraper
 # from core.scrapers.ctrip import CtripScraper # Temporarily disabled
 from core.airports import parse_city
 from core.notifier import _fmt_price_line
+from core.database import list_active_routes, add_route, deactivate_route
 
 _CFG = get_config()
 _TZ = zoneinfo.ZoneInfo(_CFG.get("timezone", "Asia/Shanghai"))
@@ -36,9 +38,15 @@ class DummyRoute:
 # 状态机步骤
 ASK_ORIGIN, ASK_DEST, ASK_DATE = range(3)
 
+# 航线管理状态机（独立 range，避免与查询状态冲突）
+ADD_ORIGIN, ADD_DEST = range(10, 12)
+
 # 创建带有自定义键盘的菜单
 MENU_KEYBOARD = ReplyKeyboardMarkup(
-    [[KeyboardButton("✈️ 查询机票")]],
+    [
+        [KeyboardButton("✈️ 查询机票")],
+        [KeyboardButton("📋 我的航线"), KeyboardButton("➕ 添加航线"), KeyboardButton("🗑 删除航线")],
+    ],
     resize_keyboard=True,
     is_persistent=True,
     one_time_keyboard=False
@@ -269,6 +277,88 @@ async def run_crawler_and_reply(update: Update, origin: str, dest: str, start_da
         await update.message.reply_text("⏳ 查询超时，请稍后重试。", reply_markup=MENU_KEYBOARD)
 
 
+
+async def myroutes_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    routes = await list_active_routes()
+    if not routes:
+        await update.message.reply_text("当前没有监控中的航线，用 /addroute 添加", reply_markup=MENU_KEYBOARD)
+        return
+        
+    lines = ["📍 当前监控中的航线："]
+    for r in routes:
+        lines.append(f"{r.id}. {r.origin_name}({r.origin_code}) → {r.dest_name}({r.dest_code})")
+    lines.append("\n使用 /delroute 删除")
+    
+    await update.message.reply_text("\n".join(lines), reply_markup=MENU_KEYBOARD)
+
+async def addroute_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("请输入出发地（如“厦门”或“XMN”）：")
+    return ADD_ORIGIN
+
+async def addroute_receive_origin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_input = update.message.text
+    code = parse_city(user_input)
+    if not code:
+        await update.message.reply_text("❌ 解析失败，请输入出发地（如“厦门”或“XMN”）：")
+        return ADD_ORIGIN
+        
+    context.user_data['add_origin'] = code
+    context.user_data['add_origin_name'] = user_input.strip()
+    
+    await update.message.reply_text("请输入目的地：")
+    return ADD_DEST
+
+async def addroute_receive_dest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_input = update.message.text
+    code = parse_city(user_input)
+    if not code:
+        await update.message.reply_text("❌ 解析失败，请输入目的地：")
+        return ADD_DEST
+        
+    origin_code = context.user_data['add_origin']
+    origin_name = context.user_data['add_origin_name']
+    dest_code = code
+    dest_name = user_input.strip()
+    
+    status, route = await add_route(origin_code, origin_name, dest_code, dest_name)
+    
+    if status == "created":
+        msg = f"✅ 已添加航线：{origin_name}({origin_code}) → {dest_name}({dest_code})，将在下次定时采集时生效"
+    elif status == "reactivated":
+        msg = f"✅ 航线已重新激活：{origin_name}({origin_code}) → {dest_name}({dest_code})"
+    else:
+        msg = f"ℹ️ 该航线已在监控中：{route.origin_name}({route.origin_code}) → {route.dest_name}({route.dest_code})"
+        
+    await update.message.reply_text(msg, reply_markup=MENU_KEYBOARD)
+    return ConversationHandler.END
+
+async def delroute_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    routes = await list_active_routes()
+    if not routes:
+        await update.message.reply_text("当前没有可删除的航线", reply_markup=MENU_KEYBOARD)
+        return
+        
+    keyboard = []
+    for r in routes:
+        btn = InlineKeyboardButton(f"{r.origin_code}→{r.dest_code}", callback_data=f"del_{r.id}")
+        keyboard.append([btn])
+        
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text("请选择要删除的航线：", reply_markup=reply_markup)
+
+async def delroute_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    data = query.data
+    if data.startswith("del_"):
+        route_id = int(data.split("_")[1])
+        route = await deactivate_route(route_id)
+        if not route:
+            await query.edit_message_text("该航线不存在或已停用")
+        else:
+            await query.edit_message_text(f"✅ 已停用：{route.origin_code}→{route.dest_code}，历史数据保留")
+
 def run_bot():
     """启动机器人监听"""
     setup_logger()
@@ -312,6 +402,27 @@ def run_bot():
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(conv_handler)
     
+    # 航线管理命令
+    app.add_handler(CommandHandler("myroutes", myroutes_command))
+    app.add_handler(CommandHandler("delroute", delroute_command))
+    app.add_handler(CallbackQueryHandler(delroute_callback, pattern=r"^del_\d+$"))
+
+    # addroute 对话流程（独立 ConversationHandler）
+    add_route_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("addroute", addroute_start),
+            MessageHandler(filters.Regex(r"^➕ 添加航线$"), addroute_start),
+        ],
+        states={
+            ADD_ORIGIN: [MessageHandler(filters.TEXT & ~filters.COMMAND, addroute_receive_origin)],
+            ADD_DEST:   [MessageHandler(filters.TEXT & ~filters.COMMAND, addroute_receive_dest)],
+        },
+        fallbacks=[CommandHandler("cancel", cancel_conversation)],
+    )
+    app.add_handler(add_route_handler)
+    
+    app.add_handler(MessageHandler(filters.Regex(r"^📋 我的航线$"), myroutes_command))
+    app.add_handler(MessageHandler(filters.Regex(r"^🗑 删除航线$"), delroute_command))
     app.run_polling()
 
 if __name__ == "__main__":
